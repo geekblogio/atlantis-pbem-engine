@@ -17,8 +17,10 @@
 int Game::SetupFaction( Faction *pFac )
 {
     // Check if a faction can be started due to end game conditions
-    if(rulesetSpecificData.value("victory_type", "") == "annihilation") {
-        ARegionArray *surface = regions.get_first_region_array_of_type(ARegionArray::LEVEL_SURFACE);
+    // No surface means no world yet: genrules calls this for the starting silver before any world
+    // exists, and there are no altars to count then.
+    ARegionArray *surface = regions.get_first_region_array_of_type(ARegionArray::LEVEL_SURFACE);
+    if (surface && rulesetSpecificData.value("victory_type", "") == "annihilation") {
         ARegion *surface_center = surface->GetRegion(surface->x / 2, surface->y / 2);
 
         int count = 0;

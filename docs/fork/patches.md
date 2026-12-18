@@ -1485,6 +1485,34 @@ the cascade. No turn moved; the recorded `starts.json` gained the key.
 
 **Fork-local**, like `#86`.
 
+### `#91` — four rulebook statements the engine contradicts
+
+`genrules.cpp`, `neworigins/extra.cpp`, `rimefall/extra.cpp`, `CHANGELOG`, every rules baseline.
+Found while reviewing upstream's open pull request 301, which audits the whole rulebook against
+the engine on `stable`. Its `genrules.cpp` has drifted too far from ours to merge, so the four
+errors that mislead a player here were fixed on their own:
+
+- **Teaching.** `Do1TeachOrder` checks the student's faction's attitude towards the teacher's;
+  the rulebook had it the other way round.
+- **Shields.** `Army::DoAnAttack` removes a shield only for an attack with a non-damage effect.
+  The rulebook said every successful attack spell destroys it, killing spells included.
+- **Unspent faction points.** The sentence subtracted a fixed 3. Under `FACTION_ACTIVITY`
+  `MARTIAL*` a ruleset registers two areas, so `neworigins`, `neworigins8` and `rimefall` told
+  players 2 points were left where 3 are.
+- **Starting silver.** Every `SetupFaction` adds `TurnNumber() * K` to `START_MONEY`, with a `K`
+  of its own. `genrules` now probes `SetupFaction` with a `noStartLeader` faction on turns 1 and
+  2, as pull request 301 does, instead of printing `START_MONEY`.
+
+That probe runs with no world, which two rulesets did not survive: `neworigins` read the surface
+level through a null pointer in its end-game check, and `rimefall`'s slot scan indexes
+`pRegionArrays` before any level exists. Both now treat a missing world as nothing to check.
+**Neither guard can fire in a game**, which always has its levels; no recorded turn or world
+moved, only the eight rules baselines.
+
+**Upstream value: covered.** Pull request 301 fixes the same four statements, with much else,
+for `stable`. When it lands and is ported, this entry's `genrules.cpp` part goes with it; the
+`neworigins` guard is upstream's latent defect and would still be needed for the probe there.
+
 ### Maintenance of this register
 
 `#28`, `#29` — corrections to this file itself. `#28` added the SHAs of commits that prose

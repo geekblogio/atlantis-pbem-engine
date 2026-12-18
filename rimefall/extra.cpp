@@ -327,7 +327,10 @@ int Game::SetupFaction( Faction *pFac )
     //
     // The count is 0 only once every slot is held, so the message says the world is full rather
     // than that something broke — a game master reading the log needs to tell those apart.
-    if (rimefall_free_slot_count(regions) == 0) {
+    //
+    // With no levels there is no world, and so nothing to be full: genrules calls this for the
+    // starting silver before any world exists, and the slot scan cannot run on an empty list.
+    if (regions.numLevels > 0 && rimefall_free_slot_count(regions) == 0) {
         logger::write("Rimefall: every start location is held; the world is full. "
             "Faction not created.");
         return 0;
