@@ -907,20 +907,54 @@ int Game::generate_rules(const std::string& rules, const std::string& css, const
           << faction_point_usage(fac, false) << "\", and would be able to " << FactionTypeDescription(fac) << ".\n"
           << enclose("p", false);
 
-        if (Globals->FACTION_POINTS>3) {
-            int rem = Globals->FACTION_POINTS - 3;
+        // A new faction gets one point in every registered area (Faction::Faction), so what is left
+        // unspent depends on how many areas the ruleset registers: three (War, Trade, Magic) under
+        // FACTION_ACTIVITY DEFAULT, two (Martial, Magic) otherwise. This used to subtract a fixed 3.
+        int areas = FactionTypes->size();
+        if (Globals->FACTION_POINTS > areas) {
+            int rem = Globals->FACTION_POINTS - areas;
             f << enclose("p", true) << "Note that it is possible to have a faction type with less than "
               << Globals->FACTION_POINTS << " points spent. In fact, a starting faction has one point spent "
               << "on each of ";
-            for (auto &fp : *FactionTypes) f << fp + ", ";
-            f << "leaving " << rem << " "
+            for (int n = 0; n < areas; n++) {
+                if (n > 0) f << (n == areas - 1 ? " and " : ", ");
+                f << (*FactionTypes)[n];
+            }
+            f << ", leaving " << rem << " "
               << strings::plural(rem, "point", "points") << " unspent.\n"
               << enclose("p", false);
         }
     }
 
+    // Every ruleset's SetupFaction sets unclaimed = START_MONEY + TurnNumber() * K, with a K of its
+    // own (50 in standard, 300 in neworigins), and returns before placing anything for a faction
+    // with noStartLeader. Probing it on turns 1 and 2 gives the starting silver and the per-turn
+    // extra without hard-coding K. Turn 1 is the earliest a faction can join: ReadPlayers runs after
+    // PreProcessTurn has advanced the month. There is no world here, so a SetupFaction that looks
+    // at the map must tolerate an empty one (neworigins and rimefall both guard for it).
+    int start_money, start_money_per_turn;
+    {
+        int saved_year = year, saved_month = month;
+        Faction probe;
+        probe.noStartLeader = 1;
+        year = 1;
+        month = 0;
+        SetupFaction(&probe);
+        start_money = probe.unclaimed;
+        month = 1;
+        SetupFaction(&probe);
+        start_money_per_turn = probe.unclaimed - start_money;
+        year = saved_year;
+        month = saved_month;
+    }
+
     f << enclose("p", true) << "When a faction starts the game, it is given a one-man unit and "
-      << Globals->START_MONEY << " silver in unclaimed money.  Unclaimed money is cash that your "
+      << start_money << " silver in unclaimed money";
+    if (start_money_per_turn > 0) {
+        f << " (a faction that joins later gets " << start_money_per_turn
+          << " silver more for each turn the game has been running)";
+    }
+    f << ".  Unclaimed money is cash that your "
       << "whole faction has access to, but cannot be taken away in battle (silver in a unit's possessions can be "
       << "taken in battle).  This allows a faction to get started without presenting an enticing target for other "
       << "factions. Units in your faction may use the " << url("#claim", "CLAIM") << " order to take this silver, "
@@ -1978,7 +2012,10 @@ int Game::generate_rules(const std::string& rules, const std::string& css, const
       << "studying.  (Note: for all skill uses, it is skill level, not number of months of training, that counts. "
       << "Thus, a unit with 1 month of training is effectively the same as a unit with 2 months of training, "
       << "since both have a skill level of 1.)  The units being taught simply issue the " << url("#study", "STUDY")
-      << " order normally (also, his faction must be declared Friendly by the teaching faction).  Each person can "
+      // Do1TeachOrder checks the STUDENT's faction's attitude towards the teacher's, not the other way
+      // round; a faction is always Ally to itself (Faction::get_attitude).
+      << " order normally (if the student belongs to another faction, that faction must have declared the "
+      << "teacher's faction Friendly or Ally).  Each person can "
       << "only teach up to " << Globals->STUDENTS_PER_TEACHER << " "
       << strings::plural(Globals->STUDENTS_PER_TEACHER, "student", "students") << " in a month; additional students dilute "
       << "the training.  Thus, if 1 teacher teaches " << (2 * Globals->STUDENTS_PER_TEACHER)
@@ -3427,16 +3464,20 @@ int Game::generate_rules(const std::string& rules, const std::string& css, const
       << "level of the attack spell and the effective skill for defense are matched against each other.  The "
       << "formula for determining the victor between a defensive and offensive spell is the same as for a contest "
       << "of soldiers; if the levels are equal, there is a 1:1 chance of success, and so on.  If the offensive "
-      << "spell is victorious, the offensive spell deals its blows to the defending army, and the Shield in question "
-      << "is destroyed (thus, it can be useful to have more than one of the same type of Shield in effect, as the "
-      << "other Shield will take the place of the destroyed one).  Otherwise, the attack spell disperses, and "
-      << "the defending spell remains in place.\n"
+      // Army::DoAnAttack removes a shield only for an attack that carries an effect (fear, storm, ...)
+      // and is not physical. Killing spells pass no effect, and ranged attacks are physical, so
+      // neither destroys the shield it gets through.
+      << "spell is victorious, the offensive spell deals its blows to the defending army.  Otherwise, the attack "
+      << "spell disperses, and the defending spell remains in place.  Spells that kill do not destroy the Shield "
+      << "they get through.\n"
       << enclose("p", false);
       f << enclose("p", true) << "Some spells do not actually kill enemies, but rather have some negative effect "
         << "on them. These spells are treated the same as normal spells; if there is a Shield of the same type as "
-        << "them, they must attack the Shield before attacking the army. Physical attacks that go through a "
-        << "defensive spell also must match their skill level against that of the defensive spell in question.  "
-        << "However, they do not destroy the defensive spell when they are successful.\n"
+        << "them, they must attack the Shield before attacking the army, and if they get through, that Shield is "
+        << "destroyed (thus, it can be useful to have more than one Shield of the same type, as the next one takes "
+        << "its place). Ranged attacks that go through a defensive spell also must match their skill level against "
+        << "that of the defensive spell in question.  However, they do not destroy the defensive spell when they "
+        << "are successful.\n"
         << enclose("p", false);
 
     if (app_exist) {

@@ -266,6 +266,17 @@ Changes in 5.2.5, in this fork
       townless.  Measured against the same seed: 20 of 20 settled starts on
       a 24x24 world where 3 were before, and 19 of 19 on a 64x64 where 2
       were.  Existing worlds keep the start locations they were built with
+   -- Corrected four statements in the generated rulebook that the engine
+      contradicts.  Teaching needs the STUDENT's faction to have declared
+      the teacher's Friendly, not the other way round.  A spell that kills
+      does not destroy the shield it gets through; only spells with a
+      non-damage effect do.  A starting faction in a ruleset with two
+      faction areas, Martial and Magic, has one more point left unspent
+      than the rulebook said, which assumed three areas everywhere.  And
+      the starting silver is the ruleset's own START_MONEY plus its
+      per-turn extra, read from SetupFaction rather than START_MONEY alone,
+      so a faction joining on turn 1 starts with 10300 silver in
+      neworigins, not 10000.  Only the rulebooks change
 
 
 Changes from 5.1.0 -> 5.2.0
